@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="4. Presentation/4. Presentation.csproj" />
+  <Project Path="Application/2. Application.csproj" />
+  <Project Path="ConsoleApp1/1. Domain.csproj" />
+  <Project Path="Infrastructure/3. Infrastructure.csproj" />
+</Solution>
