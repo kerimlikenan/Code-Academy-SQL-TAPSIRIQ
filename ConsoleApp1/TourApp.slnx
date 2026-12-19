@@ -1,6 +1,6 @@
 <Solution>
-  <Project Path="4. Presentation/4. Presentation.csproj" />
-  <Project Path="Application/2. Application.csproj" />
-  <Project Path="ConsoleApp1/1. Domain.csproj" />
-  <Project Path="Infrastructure/3. Infrastructure.csproj" />
+  <Project Path="1. Domain/1. Domain.csproj" Id="1fcaf872-ae1b-40e9-81e6-e1332d33156a" />
+  <Project Path="2. Application/2. Application.csproj" Id="69b7bd67-296e-4e59-bd16-c4c8e06475c4" />
+  <Project Path="3. Infrastructure/3. Infrastructure.csproj" Id="4dfc378e-004a-4919-b7a3-fe71e751dcba" />
+  <Project Path="4. Presentation/4. Presentation.csproj" Id="36b44885-d12c-47d1-9b43-cea4aefe2cf9" />
 </Solution>
