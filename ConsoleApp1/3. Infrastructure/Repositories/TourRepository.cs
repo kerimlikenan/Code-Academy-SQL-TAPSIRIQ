@@ -11,13 +11,28 @@ namespace _3._Infrastructure.Repositories;
 
 public class TourRepository : ITourRepository
 {
-	private readonly TourDbContext _context;
-	public TourRepository(TourDbContext context) => _context = context;
-	public IReadOnlyList<Tour> GetAll() => _context.Tours.ToList();
-	public Tour? GetById(int id) => _context.Tours.Find(id);
-	public void Create(Tour tour) { _context.Tours.Add(tour); _context.SaveChanges(); }
-	public void Update(Tour tour) { _context.Tours.Update(tour); _context.SaveChanges(); }
-	public void Delete(Tour tour) { _context.Tours.Remove(tour); _context.SaveChanges(); }
+    private readonly TourDbContext _context;
+    public TourRepository(TourDbContext context) => _context = context;
+    public IReadOnlyList<Tour> GetAll() => _context.Tours.ToList();
+    public Tour? GetById(int id) => _context.Tours.Find(id);
+
+    public void Create(Tour tour)
+    {
+        _context.Tours.Add(tour);
+        _context.SaveChanges();
+    }
+
+    public void Update(Tour tour)
+    {
+        _context.Tours.Update(tour);
+        _context.SaveChanges();
+    }
+
+    public void Delete(Tour tour)
+    {
+        _context.Tours.Remove(tour);
+        _context.SaveChanges();
+    }
 
     private const string TextCollation = "Azeri_Latin_100_CI_AS";
 

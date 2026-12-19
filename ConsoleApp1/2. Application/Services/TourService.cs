@@ -1,5 +1,4 @@
 using _1._Domain.Entities;
-using _1._Domain.Enums;
 using _2._Application.Interfaces;
 using _2._Application.Models;
 using System;
@@ -30,16 +29,28 @@ public class TourService
         return null;
     }
 
-    public string Create(Tour tour)
+    private static string? ValidateTour(Tour tour, Tour? original = null)
     {
-        if (!IsAdmin) return "Bu əməliyyat yalnız admin üçündür.";
         if (tour.StartDate.Date < DateTime.Today) return "Keçmiş tarix seçilə bilməz.";
         if (tour.Price > 9999999999999999.99m || decimal.Round(tour.Price, 2) != tour.Price) return "Qiymət yanlışdır.";
         if (tour.Name?.Length > 200) return "Mətn 200 simvoldan uzun ola bilməz.";
         if (string.IsNullOrWhiteSpace(tour.Name)) { return "Turun adı boş ola bilməz."; }
-        if (DestinationError(tour.Destination) is string error) return error;
+        if (original == null || original.Destination != tour.Destination)
+        {
+            string? error = DestinationError(tour.Destination);
+            if (error != null) return error;
+        }
         if (tour.Price < 0) { return "Qiymət mənfi ola bilməz."; }
         if (tour.Capacity <= 0) { return "Tutum müsbət olmalıdır."; }
+        return null;
+    }
+
+    public string Create(Tour tour)
+    {
+        if (!IsAdmin) return "Bu əməliyyat yalnız admin üçündür.";
+        string? error = ValidateTour(tour);
+        if (error != null) return error;
+
         _tourRepository.Create(tour);
         return "Tur yaradıldı.";
     }
@@ -49,19 +60,10 @@ public class TourService
         if (!IsAdmin) return "Bu əməliyyat yalnız admin üçündür.";
         Tour? tour = _tourRepository.GetById(id);
         if (tour == null) { return "Tur tapılmadı."; }
-        if (updatedTour.StartDate.Date < DateTime.Today) return "Keçmiş tarix seçilə bilməz.";
-        if (updatedTour.Price > 9999999999999999.99m || decimal.Round(updatedTour.Price, 2) != updatedTour.Price) return "Qiymət yanlışdır.";
-        if (updatedTour.Name?.Length > 200) return "Mətn 200 simvoldan uzun ola bilməz.";
-        if (string.IsNullOrWhiteSpace(updatedTour.Name)) { return "Turun adı boş ola bilməz."; }
-        if (updatedTour.Destination != tour.Destination && DestinationError(updatedTour.Destination) is string error) return error;
-        if (updatedTour.Price < 0) { return "Qiymət mənfi ola bilməz."; }
-        if (updatedTour.Capacity <= 0) { return "Tutum müsbət olmalıdır."; }
+        string? error = ValidateTour(updatedTour, tour);
+        if (error != null) return error;
 
-        long usedSeats = 0;
-        foreach (Booking booking in _bookingRepository.GetByTourId(id))
-        {
-            if (booking.Status == BookingStatus.Active) { usedSeats += booking.SeatCount; }
-        }
+        long usedSeats = _bookingRepository.CountActiveSeats(id);
         if (usedSeats > 0 && tour.Destination != updatedTour.Destination)
             return "Aktiv rezervasiyası olan turun istiqaməti dəyişdirilə bilməz.";
         if (usedSeats > 0 && tour.StartDate != updatedTour.StartDate)
@@ -100,14 +102,8 @@ public class TourService
     {
         Tour? tour = _tourRepository.GetById(tourId);
         if (tour == null) { return null; }
-        long usedSeats = 0;
-        foreach (Booking booking in _bookingRepository.GetByTourId(tourId))
-        {
-            if (booking.Status == BookingStatus.Active) { usedSeats += booking.SeatCount; }
-        }
-        return tour.Capacity - usedSeats;
+        return tour.Capacity - _bookingRepository.CountActiveSeats(tourId);
     }
-
 
     public List<Tour> SearchTours(string keyword)
         => _tourRepository.SearchTours(keyword);

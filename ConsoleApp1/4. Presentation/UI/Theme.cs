@@ -17,8 +17,14 @@ internal static partial class Desk
         return GetConsoleMode(handle, out var mode) && SetConsoleMode(handle, mode | 4);
     }
     static string Rgb(int c) => $"{c >> 16};{(c >> 8) & 255};{c & 255}";
-    static string Fit(string s, int count) => count <= 0 ? "" : s.Length <= count ? s.PadRight(count) :
-        count < 4 ? s[..count] : s[..(count - 3)] + "...";
+    static string Fit(string text, int width)
+    {
+        if (width <= 0) return "";
+        if (text.Length <= width) return text.PadRight(width);
+        if (width < 4) return text.Substring(0, width);
+        return text.Substring(0, width - 3) + "...";
+    }
+
     static void Paint(string s, int fg, int bg)
     {
         if (rendering) { rows[^1].Add((s, fg, bg)); return; }
@@ -76,7 +82,7 @@ internal static partial class Desk
     public static void Rule() => Strip("", "", Mist, Tile);
     static void Panorama()
     {
-        // Mountain ridges drawn entirely with cell backgrounds.
+        // Dağ mənzərəsi üçün hər xananın fon rəngi hesablanır.
         int[] sky = [0x3F5180, 0x805C88, 0xCE7784, 0xF5987A, 0xFFBB82, 0xFFD198, 0xFFD198];
         for (int y = 0; y < sky.Length; y++)
         {

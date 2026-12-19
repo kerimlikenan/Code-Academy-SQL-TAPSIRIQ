@@ -7,59 +7,92 @@ public class BookingMenu(BookingService bookings, TourService tours, string? ful
 {
     public void Show()
     {
-        string[] items = ["Rezervasiyalar", "ID ilə bax", "Tur üzrə bax", "Müştəri axtar", "Status və tarix filtri", "Yer ayır", "Redaktə et", "Ləğv et", "Həmişəlik sil"];
-        while (true)
-        {
-            int n = Menu("02   /   Rezervasiyalar", "Geri", items);
-            if (n == 0) return;
-            Run(items[n - 1], () => Execute(n));
-        }
+        ShowMenu("02   /   Rezervasiyalar",
+        [
+            ("Rezervasiyalar", () => Cards(bookings.GetAll(), Ticket)),
+            ("ID ilə bax", () => SelectBooking()),
+            ("Tur üzrə bax", () => Cards(bookings.GetBookingsByTour(Number("Tur ID")), Ticket)),
+            ("Müştəri axtar", () => Cards(bookings.SearchBookings(Text("Müştərinin adı")), Ticket)),
+            ("Status və tarix filtri", Filter),
+            ("Yer ayır", () => EditForm(null)),
+            ("Redaktə et", Edit),
+            ("Ləğv et", Cancel),
+            ("Həmişəlik sil", Delete)
+        ]);
     }
-    void Execute(int n)
+
+    private void Filter()
     {
-        if (n == 1) { Cards(bookings.GetAll(), Ticket); return; }
-        if (n == 3) { Cards(bookings.GetBookingsByTour(Number("Tur ID")), Ticket); return; }
-        if (n == 4) { Cards(bookings.SearchBookings(Text("Müştərinin adı")), Ticket); return; }
-        if (n == 5)
+        Line("Meyarı ötürmək üçün Enter basın.");
+        var choice = Ask("1 Aktiv   2 Ləğv edilib", s => s is "" or "1" or "2" ? null : "1, 2 və ya Enter seçin.");
+        BookingStatus? status = null;
+        if (choice == "1") status = BookingStatus.Active;
+        if (choice == "2") status = BookingStatus.Cancelled;
+        var from = Day("İlk tarix", true);
+        var to = Day("Son tarix", true, from);
+        Cards(bookings.FilterBookings(status, from, to, Asc("Yer sayı")), Ticket);
+    }
+
+    private Booking? SelectBooking(bool activeOnly = false)
+    {
+        var booking = bookings.GetById(Number("Rezervasiya ID"));
+        if (booking == null)
         {
-            Line("Meyarı ötürmək üçün Enter basın.");
-            var status = Ask("1 Aktiv   2 Ləğv edilib", s => s is "" or "1" or "2" ? null : "1, 2 və ya Enter seçin.");
-            var from = Day("İlk tarix", true);
-            var to = Day("Son tarix", true, from);
-            Cards(bookings.FilterBookings(status == "1" ? BookingStatus.Active : status == "2" ? BookingStatus.Cancelled : null, from, to, Asc("Yer sayı")), Ticket);
-            return;
+            Error("Rezervasiya tapılmadı.");
+            return null;
         }
-        Booking? old = null;
-        if (n != 6)
+        Ticket(booking);
+        if (activeOnly && booking.Status == BookingStatus.Cancelled)
         {
-            old = bookings.GetById(Number("Rezervasiya ID"));
-            if (old == null) { Error("Rezervasiya tapılmadı."); return; }
-            Ticket(old);
-            if (n == 2) return;
-            if (n == 9)
-            {
-                if (Confirm("Qeyd tarixçədən də silinəcək. Davam edilsin?")) Save(() => bookings.Delete(old.Id));
-                return;
-            }
-            if (old.Status == BookingStatus.Cancelled) { Error("Rezervasiya artıq ləğv edilib."); return; }
-            if (n == 8)
-            {
-                if (Confirm("Yerlər boşalacaq, qeyd tarixçədə qalacaq. Ləğv edilsin?")) Save(() => bookings.CancelBooking(old.Id));
-                return;
-            }
+            Error("Rezervasiya artıq ləğv edilib.");
+            return null;
         }
+        return booking;
+    }
+
+    private void Delete()
+    {
+        var booking = SelectBooking();
+        if (booking != null && Confirm("Qeyd tarixçədən də silinəcək. Davam edilsin?"))
+            Save(() => bookings.Delete(booking.Id));
+    }
+
+    private void Cancel()
+    {
+        var booking = SelectBooking(activeOnly: true);
+        if (booking != null && Confirm("Yerlər boşalacaq, qeyd tarixçədə qalacaq. Ləğv edilsin?"))
+            Save(() => bookings.CancelBooking(booking.Id));
+    }
+
+    private void Edit()
+    {
+        var booking = SelectBooking(activeOnly: true);
+        if (booking != null) EditForm(booking);
+    }
+
+    private void EditForm(Booking? old)
+    {
         var upcoming = tours.Upcoming();
         if (upcoming.Count == 0) { Line("Qarşıda tur yoxdur."); return; }
         Cards(upcoming, Ticket);
-        Tour? tour;
-        long available;
-        do
+        Tour? tour = null;
+        while (tour == null)
         {
-            tour = tours.GetById(Number("Tur ID", old?.TourId));
-            if (tour == null || tour.StartDate.Date < DateTime.Today) { Error("Qarşıdakı turlardan birini seçin."); available = 0; continue; }
-            available = (tours.GetAvailableSeats(tour.Id) ?? 0) + (old?.TourId == tour.Id ? old.SeatCount : 0);
-            if (available <= 0) { Error("Boş yer yoxdur."); return; }
-        } while (tour == null || available <= 0);
+            var selected = tours.GetById(Number("Tur ID", old?.TourId));
+            if (selected == null || selected.StartDate.Date < DateTime.Today)
+                Error("Qarşıdakı turlardan birini seçin.");
+            else
+                tour = selected;
+        }
+
+        long available = tours.GetAvailableSeats(tour.Id) ?? 0;
+        // Eyni turda öz yerlərimizi yenidən seçə bilərik.
+        if (old?.TourId == tour.Id) available += old.SeatCount;
+        if (available <= 0)
+        {
+            Error("Boş yer yoxdur.");
+            return;
+        }
         Ticket(tour);
         string name = NameValidator.Normalize(Ask("Müştərinin adı və soyadı (Enter ilə göstərilən adı seçin)",
             NameValidator.Validate, false, NameValidator.Normalize(old?.CustomerName ?? fullName)));
@@ -67,8 +100,15 @@ public class BookingMenu(BookingService bookings, TourService tours, string? ful
         SeatPrice[] prices = old?.Quote(tour.Id, seats, tour.Price) ?? [new SeatPrice(seats, tour.Price)];
         Line($"{name}   /   {seats} nəfər", ConsoleColor.White);
         BookingPrice(prices);
-        if (Confirm("Təsdiqləyirsiniz?")) Save(() => old == null ?
-            bookings.Create(new Booking { TourId = tour.Id, CustomerName = name, SeatCount = seats }, tour.Price) :
-            bookings.Update(old.Id, tour.Id, name, seats, prices));
+        if (!Confirm("Təsdiqləyirsiniz?")) return;
+        if (old == null)
+        {
+            var booking = new Booking { TourId = tour.Id, CustomerName = name, SeatCount = seats };
+            Save(() => bookings.Create(booking, tour.Price));
+        }
+        else
+        {
+            Save(() => bookings.Update(old.Id, tour.Id, name, seats, prices));
+        }
     }
 }

@@ -19,25 +19,29 @@ public class BookingService
         _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
     }
 
+    private string? ValidateTour(Tour tour, int seats, int? bookingId = null)
+    {
+        if (tour.StartDate.Date < DateTime.Today) return "Turun tarixi keçib.";
+
+        long occupied = _bookingRepository.CountActiveSeats(tour.Id, bookingId);
+        if (occupied + seats > tour.Capacity) return "Kifayət qədər boş yer yoxdur.";
+        return null;
+    }
+
     public string Create(Booking booking, decimal? confirmedPrice = null)
     {
         booking.CustomerName = NameValidator.Normalize(booking.CustomerName);
         booking.User = null;
         booking.UserId = _currentUser.Id;
-        if (booking.SeatCount <= 0)
-        {
-            return "Yer sayı müsbət olmalıdır.";
-        }
-        if (NameValidator.Validate(booking.CustomerName) is string error) return error;
-        Tour? tour = _tourRepository.GetById(booking.TourId);
-        if (tour == null) { return "Tur tapılmadı."; }
-        if (tour.StartDate.Date < DateTime.Today) return "Turun tarixi keçib.";
-        long occupiedSeats = 0;
-        foreach (Booking item in _bookingRepository.GetByTourId(booking.TourId))
-        {
-            if (item.Status == BookingStatus.Active) { occupiedSeats += item.SeatCount; }
-        }
-        if (occupiedSeats + booking.SeatCount > tour.Capacity) { return "Kifayət qədər boş yer yoxdur."; }
+        if (booking.SeatCount <= 0) return "Yer sayı müsbət olmalıdır.";
+        string? nameError = NameValidator.Validate(booking.CustomerName);
+        if (nameError != null) return nameError;
+
+        var tour = _tourRepository.GetById(booking.TourId);
+        if (tour == null) return "Tur tapılmadı.";
+        string? tourError = ValidateTour(tour, booking.SeatCount);
+        if (tourError != null) return tourError;
+
         if (confirmedPrice.HasValue && confirmedPrice != tour.Price)
             return "Turun qiyməti dəyişib. Yeni qiyməti yoxlayıb yenidən cəhd edin.";
         booking.ApplyPrices([new SeatPrice(booking.SeatCount, tour.Price)]);
@@ -49,8 +53,8 @@ public class BookingService
 
     public string CancelBooking(int id)
     {
-        Booking? booking = _bookingRepository.GetById(id);
-        if (booking == null || !CanAccess(booking))
+        Booking? booking = GetById(id);
+        if (booking == null)
         {
             return "Rezervasiya tapılmadı.";
         }
@@ -65,23 +69,18 @@ public class BookingService
 
     public string Update(int id, int tourId, string customerName, int seatCount, SeatPrice[]? confirmedPrices = null)
     {
-        Booking? booking = _bookingRepository.GetById(id);
-        if (booking == null || !CanAccess(booking)) { return "Rezervasiya tapılmadı."; }
+        Booking? booking = GetById(id);
+        if (booking == null) { return "Rezervasiya tapılmadı."; }
         if (booking.Status != BookingStatus.Active) return "Ləğv edilmiş rezervasiya dəyişdirilə bilməz.";
-        if (seatCount <= 0) { return "Yer sayı müsbət olmalıdır."; }
-        if (NameValidator.Validate(customerName) is string error) return error;
-        Tour? tour = _tourRepository.GetById(tourId);
-        if (tour == null) { return "Tur tapılmadı."; }
-        if (tour.StartDate.Date < DateTime.Today) return "Turun tarixi keçib.";
-        if (booking.Status == BookingStatus.Active)
-        {
-            long occupiedSeats = 0;
-            foreach (Booking item in _bookingRepository.GetByTourId(tourId))
-            {
-                if (item.Status == BookingStatus.Active && item.Id != id) { occupiedSeats += item.SeatCount; }
-            }
-            if (occupiedSeats + seatCount > tour.Capacity) { return "Kifayət qədər boş yer yoxdur."; }
-        }
+        if (seatCount <= 0) return "Yer sayı müsbət olmalıdır.";
+        string? nameError = NameValidator.Validate(customerName);
+        if (nameError != null) return nameError;
+
+        var tour = _tourRepository.GetById(tourId);
+        if (tour == null) return "Tur tapılmadı.";
+        string? tourError = ValidateTour(tour, seatCount, id);
+        if (tourError != null) return tourError;
+
         var prices = booking.Quote(tourId, seatCount, tour.Price);
         if (confirmedPrices != null && !prices.SequenceEqual(confirmedPrices))
             return "Qiymət dəyişib. Yeni məbləği yoxlayıb yenidən cəhd edin.";
@@ -106,8 +105,8 @@ public class BookingService
 
     public string Delete(int id)
     {
-        Booking? booking = _bookingRepository.GetById(id);
-        if (booking == null || !CanAccess(booking)) { return "Rezervasiya tapılmadı."; }
+        Booking? booking = GetById(id);
+        if (booking == null) { return "Rezervasiya tapılmadı."; }
         _bookingRepository.Delete(booking);
         return "Rezervasiya silindi.";
     }

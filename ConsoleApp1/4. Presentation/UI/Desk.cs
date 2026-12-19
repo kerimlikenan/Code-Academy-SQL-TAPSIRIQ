@@ -42,6 +42,19 @@ internal static partial class Desk
             if (k.Key == ConsoleKey.DownArrow) pos = pos % items.Length + 1;
         }
     }
+    // Hər seçim öz adı və işə salacağı metodla birlikdə verilir.
+    public static void ShowMenu(string title, List<(string Label, Action RunOption)> options)
+    {
+        var labels = options.Select(option => option.Label).ToArray();
+        while (true)
+        {
+            int choice = Menu(title, "Geri", labels);
+            if (choice == 0) return;
+            var option = options[choice - 1];
+            Run(option.Label, option.RunOption);
+        }
+    }
+
     static string Read(bool secret = false)
     {
         if (!Live) return Console.ReadLine() ?? throw new EndOfStreamException();
@@ -79,22 +92,37 @@ internal static partial class Desk
     public static decimal? Money(string label, bool optional = false, decimal? min = null, decimal? initial = null)
     {
         decimal n = 0;
-        var s = Ask(label, v => optional && v == "" ? null :
-            !System.Text.RegularExpressions.Regex.IsMatch(v, @"^[0-9]{1,16}([.,][0-9]{1,2})?$") ||
-            !decimal.TryParse(v.Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out n)
-            ? "Qiyməti 45 və ya 45,50 formasında yazın." : n < min ? "Maksimum qiymət minimumdan az ola bilməz." : null,
-            false, initial?.ToString("0.00", CultureInfo.InvariantCulture));
-        return s == "" ? null : n;
+        string? Validate(string input)
+        {
+            if (optional && input == "") return null;
+            bool validFormat = System.Text.RegularExpressions.Regex.IsMatch(input, @"^[0-9]{1,16}([.,][0-9]{1,2})?$");
+            if (!validFormat || !decimal.TryParse(input.Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out n))
+                return "Qiyməti 45 və ya 45,50 formasında yazın.";
+            if (n < min) return "Maksimum qiymət minimumdan az ola bilməz.";
+            return null;
+        }
+
+        string value = Ask(label, Validate, initial: initial?.ToString("0.00", CultureInfo.InvariantCulture));
+        return value == "" ? null : n;
     }
+
     public static DateTime? Day(string label, bool optional = false, DateTime? min = null, DateTime? initial = null)
     {
         DateTime date = default;
-        string s = Ask(label + "  /  gg.aa.iiii", v => optional && v == "" ? null :
-            !DateTime.TryParseExact(v, ["dd.MM.yyyy", "yyyy-MM-dd"], CultureInfo.InvariantCulture, DateTimeStyles.None, out date)
-            ? "Düzgün tarix yazın. Məsələn, 25.08.2030" : date < min ? $"Ən erkən tarix {min:dd.MM.yyyy}" : null,
-            false, initial?.ToString("dd.MM.yyyy"));
-        return s == "" ? null : date;
+        string? Validate(string input)
+        {
+            if (optional && input == "") return null;
+            string[] formats = ["dd.MM.yyyy", "yyyy-MM-dd"];
+            if (!DateTime.TryParseExact(input, formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
+                return "Düzgün tarix yazın. Məsələn, 25.08.2030";
+            if (date < min) return $"Ən erkən tarix {min:dd.MM.yyyy}";
+            return null;
+        }
+
+        string value = Ask(label + "  /  gg.aa.iiii", Validate, initial: initial?.ToString("dd.MM.yyyy"));
+        return value == "" ? null : date;
     }
+
     public static bool Asc(string label) => Ask(label + "   1 Artan   2 Azalan", s => s is "1" or "2" ? null : "1 və ya 2 seçin.") == "1";
     public static bool Confirm(string message) => Ask(message + "  [b/X]", s => s is "b" or "B" or "x" or "X" or "" ? null : "Bəli üçün B, xeyr üçün X.") is "b" or "B";
     public static void Run(string title, Action action)

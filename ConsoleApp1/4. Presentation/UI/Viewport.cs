@@ -2,12 +2,21 @@ namespace _4._Presentation.UI;
 
 internal static partial class Desk
 {
-    // Keep drawing commands only. Reflow never reruns a database operation.
+    // Pəncərə ölçüsü dəyişəndə yalnız ekranı yenidən çəkirik. SQL əməliyyatları təkrarlanmır.
     static readonly List<Action> drawing = [];
     static readonly List<List<(string text, int fg, int bg)>> rows = [];
     static bool rendering;
     static int columns = 80, Height = 30, focus = -1, scroll;
-    static int Width => Math.Clamp(columns - 4, 12, Math.Min(120, 80 + Math.Max(0, columns - 90) / 3));
+    static int Width
+    {
+        get
+        {
+            int extra = Math.Max(0, columns - 90) / 3;
+            int maximum = Math.Min(120, 80 + extra);
+            return Math.Clamp(columns - 4, 12, maximum);
+        }
+    }
+
     static int Margin => Live ? Math.Max(0, (columns - Width) / 2) : 0;
 
     static bool Defer(Action draw)
@@ -42,6 +51,14 @@ internal static partial class Desk
     }
     static (int, int) previousSize;
     static int previousTop, previousBottom;
+    // Uzun mətndə istifadəçinin son yazdığı hissə görünsün.
+    static string VisibleInput(string input)
+    {
+        int limit = Width - 6;
+        if (input.Length <= limit) return input;
+        return "<" + input.Substring(input.Length - limit + 1);
+    }
+
     static void DrawAnsi(string? input)
     {
         var (first, count, top) = View();
@@ -67,8 +84,7 @@ internal static partial class Desk
             frame.Append(reset).Append("\x1b[K");
             if (input != null && first + i == rows.Count - 1)
             {
-                int limit = Width - 6;
-                frame.Append(input.Length > limit ? "<" + input[^(limit - 1)..] : input).Append("\x1b[?25h");
+                frame.Append(VisibleInput(input)).Append("\x1b[?25h");
             }
         }
         Console.Write(frame.ToString());
@@ -92,8 +108,7 @@ internal static partial class Desk
             foreach (var part in rows[first + i]) Paint(part.text, part.fg, part.bg);
             if (input != null && first + i == rows.Count - 1)
             {
-                int limit = Width - 6;
-                Paint(input.Length > limit ? "<" + input[^(limit - 1)..] : input, White, Ink);
+                Paint(VisibleInput(input), White, Ink);
                 Console.CursorVisible = true;
             }
         }
@@ -105,6 +120,7 @@ internal static partial class Desk
             if (input != null) Console.SetCursorPosition(left, y);
         }
     }
+    // Düyməni gözləyərkən pəncərənin ölçüsünü də izləyirik.
     static ConsoleKeyInfo WaitKey(string? input = null)
     {
         bool dirty = true;

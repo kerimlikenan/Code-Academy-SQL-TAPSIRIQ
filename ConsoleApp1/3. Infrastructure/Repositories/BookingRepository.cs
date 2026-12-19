@@ -10,15 +10,40 @@ namespace _3._Infrastructure.Repositories;
 
 public class BookingRepository : IBookingRepository
 {
-	private readonly TourDbContext _context;
-	public BookingRepository(TourDbContext context) => _context = context;
-	public IReadOnlyList<Booking> GetAll(int? userId) => Visible(userId).ToList();
-	public Booking? GetById(int id) => _context.Bookings.Find(id);
-	public IReadOnlyList<Booking> GetByTourId(int tourId, int? userId = null) => Visible(userId).Where(b => b.TourId == tourId).ToList();
-	public void Create(Booking booking) { _context.Bookings.Add(booking); _context.SaveChanges(); }
-	public void Update(Booking booking) { _context.Bookings.Update(booking); _context.SaveChanges(); }
-	public void Delete(Booking booking) { _context.Bookings.Remove(booking); _context.SaveChanges(); }
+    private readonly TourDbContext _context;
+    public BookingRepository(TourDbContext context) => _context = context;
+    public IReadOnlyList<Booking> GetAll(int? userId) => Visible(userId).ToList();
+    public Booking? GetById(int id) => _context.Bookings.Find(id);
+    public IReadOnlyList<Booking> GetByTourId(int tourId, int? userId = null) => Visible(userId).Where(b => b.TourId == tourId).ToList();
 
+    public void Create(Booking booking)
+    {
+        _context.Bookings.Add(booking);
+        _context.SaveChanges();
+    }
+
+    public void Update(Booking booking)
+    {
+        _context.Bookings.Update(booking);
+        _context.SaveChanges();
+    }
+
+    public void Delete(Booking booking)
+    {
+        _context.Bookings.Remove(booking);
+        _context.SaveChanges();
+    }
+
+
+    // Redaktə zamanı həmin rezervasiyanın əvvəlki yerlərini ikinci dəfə saymırıq.
+    public long CountActiveSeats(int tourId, int? excludeBookingId = null)
+    {
+        var active = _context.Bookings.Where(b => b.TourId == tourId && b.Status == BookingStatus.Active);
+        if (excludeBookingId.HasValue)
+            active = active.Where(b => b.Id != excludeBookingId.Value);
+
+        return active.Sum(b => (long)b.SeatCount);
+    }
 
     private const string TextCollation = "Azeri_Latin_100_CI_AS";
     private IQueryable<Booking> Visible(int? userId)
