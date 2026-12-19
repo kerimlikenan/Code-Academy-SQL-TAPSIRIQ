@@ -27,7 +27,7 @@ internal static partial class Desk
         {
             if (Live)
             {
-                Console.BackgroundColor = bg switch { Mint => ConsoleColor.Cyan, Gold => ConsoleColor.Yellow, Tile => ConsoleColor.DarkBlue, _ => ConsoleColor.Black };
+                Console.BackgroundColor = bg switch { Mint => ConsoleColor.Cyan, Gold => ConsoleColor.Yellow, Coral => ConsoleColor.Red, Tile => ConsoleColor.DarkBlue, _ => ConsoleColor.Black };
                 Console.ForegroundColor = fg switch { Ink => ConsoleColor.Black, Gold => ConsoleColor.Yellow, Mint => ConsoleColor.Cyan, Coral => ConsoleColor.Red, _ => ConsoleColor.White };
             }
             Console.Write(s);
@@ -111,15 +111,35 @@ internal static partial class Desk
     }
     static void Option(int i, string label, bool selected, bool roomy)
     {
-        int bg = selected ? Mint : Tile, fg = selected ? Ink : White;
-        string hint = selected && Width > label.Length + 22 ? "ENTER  " : "";
+        bool warning = label is "Turu sil" or "Həmişəlik sil" or "Ləğv et";
+        int accent = warning ? Coral : Mint;
+        int bg = selected ? accent : Tile;
+        int fg = selected ? Ink : warning ? Coral : White;
+        string hint = selected && Width >= label.Length + 20 ? "[Enter]  " : "";
         if (roomy) Strip("", "", fg, bg);
         Start();
-        Paint($" {(selected ? ">" : " ")} {i:00}  ", selected ? Ink : Mint, bg);
-        Paint(Fit(label, Width - 7 - hint.Length) + hint, fg, bg);
+        Paint($" {(selected ? ">" : " ")} {i:00}  ", selected ? Ink : accent, bg);
+        Paint(Fit(label, Width - 7 - hint.Length), fg, bg);
+        if (hint != "") Paint(hint, Ink, bg);
         End();
         if (roomy) Strip("", "", fg, bg);
     }
+
+    static void Detail(string label, string value, int color)
+    {
+        if (Defer(() => Detail(label, value, color))) return;
+        if (Width < label.Length + value.Length + 6)
+        {
+            Line(label);
+            Strip(value, "", color, Ink);
+            return;
+        }
+        Start();
+        Paint("  " + label, Mist, Ink);
+        Paint(value.PadLeft(Width - label.Length - 4), color, Ink);
+        End();
+    }
+
     public static void Capacity(int filled, long free)
     {
         if (Defer(() => Capacity(filled, free))) return;
@@ -130,9 +150,4 @@ internal static partial class Desk
         Paint($"   {free} boş yer", Mint, Ink); End();
     }
 }
-
-
-
-
-
 

@@ -152,6 +152,9 @@ internal static partial class Desk
             if (gap) Line();
         }
         Strip("0  " + zero, "Esc", Mist, Ink);
-        if (Width >= 50 && Height >= 22) Line("Oxlarla seç    Enter ilə aç    və ya rəqəm bas");
+        if (Width >= 50 && Height >= 22)
+            Strip("Oxlarla seç   /   Rəqəmlə aç", $"{pos:00} / {items.Length:00}", Mist, Tile);
+        if (Width < items[pos - 1].Length + 7 && Height >= 17)
+            Line(items[pos - 1], ConsoleColor.Yellow);
     }
 }

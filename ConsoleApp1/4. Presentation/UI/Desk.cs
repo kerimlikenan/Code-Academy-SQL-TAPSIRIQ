@@ -121,7 +121,7 @@ internal static partial class Desk
     {
         var list = rows.ToList();
         if (list.Count == 0) { Line("Uyğun nəticə yoxdur.", ConsoleColor.Yellow); return; }
-        int size = Live ? Math.Clamp((Console.WindowHeight - 10) / 4, 1, 8) : list.Count;
+        int size = Live ? Math.Clamp((Console.WindowHeight - 10) / (typeof(T) == typeof(Booking) ? 6 : 4), 1, 8) : list.Count;
         for (int i = 0; i < list.Count; i += size)
         {
             if (i > 0) { Line("Enter  növbəti səhifə    Esc  geri", ConsoleColor.Cyan); if (WaitKey().Key == ConsoleKey.Escape) throw new Back(); Page("Nəticələr"); }
@@ -132,22 +132,20 @@ internal static partial class Desk
     public static void Ticket(Tour t)
     {
         Strip($"{(t.Id == 0 ? "YENİ" : $"#{t.Id:000}")}   {t.Name}   ->   {t.Destination}", "", White, Tile);
-        Line($"{t.StartDate:dd.MM.yyyy}    /    {t.Price:0.00} AZN / nəfər    /    {t.Capacity} yer", ConsoleColor.Cyan);
+        Detail($"{t.StartDate:dd.MM.yyyy}   /   {t.Capacity} yer", $"{t.Price:0.00} AZN / nəfər", Mint);
     }
     public static void BookingPrice(SeatPrice[] prices)
     {
         foreach (var part in prices)
-            Line($"{part.Count} yer   /   Adambaşına: {part.UnitPrice:0.00} AZN", ConsoleColor.Cyan);
-        Line($"Ümumi məbləğ: {prices.Sum(p => p.Count * p.UnitPrice):0.00} AZN", ConsoleColor.Yellow);
+            Detail($"{part.Count} yer", $"{part.UnitPrice:0.00} AZN / nəfər", White);
+        Detail("Ümumi məbləğ", $"{prices.Sum(p => p.Count * p.UnitPrice):0.00} AZN", Gold);
     }
     public static void Ticket(Booking b)
     {
         Strip($"#{b.Id:000}   {b.CustomerName}    /    Tur #{b.TourId}    /    {b.SeatCount} yer", "", White, Tile);
-        BookingPrice(b.Prices());
         bool active = b.Status == BookingStatus.Active;
-        Line($"{(active ? "Aktiv" : "Ləğv edilib")}    /    {b.CreatedAt:dd.MM.yyyy HH:mm}", active ? ConsoleColor.Green : ConsoleColor.Yellow);
+        Detail($"{b.CreatedAt:dd.MM.yyyy HH:mm}", active ? "AKTİV" : "LƏĞV EDİLİB", active ? Mint : Coral);
+        BookingPrice(b.Prices());
     }
 }
-
-
 
